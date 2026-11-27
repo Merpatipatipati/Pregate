@@ -1,0 +1,4 @@
+requests>=2.31        # fetcher GitHub, feed abuse.ch/Spamhaus, VirusTotal
+yara-python>=4.3      # lapisan signature (opsional; tanpa ini YARA dilewati)
+pyyaml>=6.0           # opsional: file config YAML
+pytest>=8.0           # untuk tests/
