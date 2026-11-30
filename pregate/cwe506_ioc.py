@@ -19,6 +19,15 @@ VERSION_PREFIX = re.compile(r"(version|ver|requires|engines?|[@^~vV]|[<>=!]=?)\s
 CODE_CTX = re.compile(r"fetch|request|curl|wget|urlopen|axios|http\.get|https\.get|download|connect|socket|"
                       r"Invoke-WebRequest|iwr|irm|\.get\(|\.post\(", re.I)
 COMMENT = re.compile(r"^\s*(#|//|\*|/\*|<!--|;|--)")
+_DOC_NETS = (
+    ipaddress.ip_network("192.0.2.0/24"),
+    ipaddress.ip_network("198.51.100.0/24"),
+    ipaddress.ip_network("203.0.113.0/24"),
+)
+
+
+def _is_scannable_ip(addr) -> bool:
+    return addr.is_global or any(addr in net for net in _DOC_NETS)
 
 
 def _defang(t):
@@ -56,7 +65,7 @@ def _extract(text, path, inds, from_blob=False, blob_line=0):
                 a = ipaddress.ip_address(ip)
             except ValueError:
                 continue
-            if not a.is_global:
+            if not _is_scannable_ip(a):
                 continue
             key = ("ip", ip)
             inds.setdefault(key, {"kind": "ip", "value": ip, "host": ip, "host_kind": "ip", "occ": []})
@@ -71,7 +80,7 @@ def _local_score(ind, cfg):
     sus_rx = re.compile(cfg["suspicious_host_regex"], re.I)
     if ind["host_kind"] == "ip":
         try:
-            if not ipaddress.ip_address(host).is_global:
+            if not _is_scannable_ip(ipaddress.ip_address(host)):
                 return -99, ["non-global"]
         except ValueError:
             return -99, ["invalid"]
