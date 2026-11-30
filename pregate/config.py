@@ -3,8 +3,12 @@ import json
 import os
 
 DEFAULT = {
-    "limits": {"max_files": 1500, "max_file_bytes": 524288,
-               "max_total_bytes": 31457280, "timeout": 15, "workers": 8},
+    "limits": {
+        "max_files": 1500, "max_file_bytes": 524288, "max_total_bytes": 31457280,
+        "max_repo_bytes": 62914560, "timeout": 15, "clone_timeout": 60,
+        "safe_clone_timeout": 600, "workers": 8, "fail_on_limit": True,
+    },
+    "acquisition": {"default_mode": "bare"},
     "allowed_repo_hosts": ["github.com"],
 
     # domain yang dianggap jinak untuk detektor IoC (suffix match)
@@ -14,7 +18,7 @@ DEFAULT = {
         "microsoft.com", "visualstudio.com", "vscode.dev", "google.com", "googleapis.com",
         "mozilla.org", "apache.org", "w3.org", "schema.org", "creativecommons.org",
         "opensource.org", "gnu.org", "wikipedia.org", "stackoverflow.com", "docker.com",
-        "shields.io", "readthedocs.io", "example.com", "example.org", "localhost",
+        "shields.io", "readthedocs.io", "localhost",
     ],
     # host unduhan yang wajar untuk skrip instalasi
     "download_host_allowlist": [
@@ -64,7 +68,8 @@ DEFAULT = {
     "vt": {"enabled": False, "max_lookups": 15, "min_interval": 15.5,
            "cache": "~/.cache/pregate/vt.sqlite", "ttl_hours": 24},
 
-    "verdict": {"block_at": "CRITICAL", "warn_at": "MEDIUM"},
+    # block_at/warn_at dipertahankan untuk kompatibilitas correlate.py sebelum migrasi ke allow_max/review_max
+    "verdict": {"allow_max": 3.9, "review_max": 6.9, "block_at": "CRITICAL", "warn_at": "MEDIUM"},
     # supresi per-repo: [{"rule": "R494_*", "file": "scripts/*", "reason": "..."}]
     "suppress": [],
 }
@@ -90,6 +95,8 @@ def load_config(path=None):
         user = yaml.safe_load(raw) or {}
     else:
         user = json.loads(raw)
+    if not isinstance(user, dict):
+        raise ValueError("File konfigurasi harus berupa objek JSON/YAML")
     return _merge(cfg, user)
 
 
