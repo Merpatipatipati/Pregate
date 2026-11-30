@@ -51,11 +51,42 @@ def correlate(findings):
     return sorted(findings + extra, key=lambda f: (-SEV[f.severity], f.file, f.line))
 
 
+_S_WEIGHT = {"INFO": 0, "LOW": 2, "MEDIUM": 5, "HIGH": 8, "CRITICAL": 10}
+_C_WEIGHT = {"low": 0.4, "medium": 0.7, "high": 1.0}
+_DETECTOR_CWES = {"CWE-494", "CWE-912", "CWE-94", "CWE-506"}
+
+
+def finding_score(f: Finding) -> float:
+    """Hitung skor temuan T = S * C sesuai skala Proposal (temuan korelasi tidak dihitung ulang)."""
+    if f.source == "correlation":
+        return 0.0
+    s = _S_WEIGHT.get(f.severity.upper(), 0)
+    c = _C_WEIGHT.get(str(f.confidence).lower(), 0.7)
+    return round(s * c, 2)
+
+
+def risk_score(findings, cfg=None) -> dict:
+    """Hitung Sr = max(0, min(10, M + (J - 1))) dan rekomendasi Allow/Review/Block."""
+    scores = [finding_score(f) for f in findings]
+    active = [sc for sc in scores if sc > 0]
+    cats = {f.cwe for f, sc in zip(findings, scores) if sc > 0 and f.cwe in _DETECTOR_CWES}
+    m = max(active, default=0.0)
+    j = len(cats)
+    sr = round(max(0.0, min(10.0, m + (j - 1))), 2) if active and j > 0 else 0.0
+
+    vcfg = (cfg or {}).get("verdict", {})
+    allow_max = float(vcfg.get("allow_max", 3.9))
+    review_max = float(vcfg.get("review_max", 6.9))
+    if sr > review_max:
+        rec = "Block"
+    elif sr > allow_max:
+        rec = "Review"
+    else:
+        rec = "Allow"
+    return {"risk_score": sr, "max_finding_score": m, "active_categories": j, "recommendation": rec}
+
+
 def verdict(findings, cfg):
-    block, warn = SEV[cfg["verdict"]["block_at"]], SEV[cfg["verdict"]["warn_at"]]
-    top = max((SEV[f.severity] for f in findings), default=0)
-    if top >= block:
-        return 2, "BLOCK"
-    if top >= warn:
-        return 1, "WARN"
-    return 0, "PASS"
+    rec = risk_score(findings, cfg)["recommendation"]
+    code = {"Allow": 0, "Review": 1, "Block": 2}[rec]
+    return code, rec
