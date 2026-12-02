@@ -2,18 +2,16 @@
 import posixpath
 import re
 
-from .models import Finding, bump, lower
-from .signals import analyze
-from .util import clip, iter_strings, line_of, load_jsonc, find_key_line
+from .models import Finding
+from .signals import FILE_HOP, analyze
+from .util import DOC_PATH, clip, find_key_line, iter_strings, line_of, load_jsonc
 
 HOOK_PATH = re.compile(r"^(?:\.githooks|\.husky|\.git-hooks|githooks)/(?!_/)[^/]+$")
 # hanya bentuk PENETAPAN nilai (bukan sekadar menyebut/membaca), dan nilai harus di baris yang sama
 HOOKSPATH_RE = re.compile(
     r"git[ \t]+config[ \t]+(?:--[\w-]+[ \t]+)*core\.hooksPath[ \t]+[\"']?[\w./~${}-]+"
     r"|-c[ \t]+core\.hooksPath=\S+|^[ \t]*hooksPath[ \t]*=[ \t]*\S+", re.I | re.M)
-DOC_PATH = re.compile(r"(^|/)(docs?|tests?|__tests__|fixtures?|examples?|samples?|spec)/|\.(md|rst|txt)$", re.I)
 LOCAL_SCRIPT = re.compile(r"(?:^|[\s;&|(])\.?/?((?:[\w.-]+/)*[\w.-]+\.(?:sh|js|mjs|cjs|py|ps1))\b")
-FILE_HOP = re.compile(r"\b(?:node|bash|sh|python3?|pwsh|powershell)\s+(?:-\S+\s+)*([\w./@-]+\.(?:js|cjs|mjs|sh|py|ps1))", re.I)
 DEVCONTAINER_KEYS = ("initializeCommand", "onCreateCommand", "updateContentCommand",
                      "postCreateCommand", "postStartCommand", "postAttachCommand")
 SCRIPT_EXT = (".sh", ".bash", ".ps1", ".bat", ".cmd", ".js", ".mjs", ".cjs", ".py", ".json", ".yml", ".yaml", ".toml")
@@ -25,7 +23,7 @@ def _benign(cmd, patterns):
 
 def scan(files, cfg):
     idx = {f.path: f for f in files}
-    out, hook_findings, hooks_present = [], [], False
+    out, hook_findings = [], []
     hookspath_hits = []
     for f in files:
         p = f.path
@@ -39,7 +37,6 @@ def scan(files, cfg):
         elif low in (".claude/settings.json", ".claude/settings.local.json"):
             out += _claude_settings(f, cfg)
         elif HOOK_PATH.match(p):
-            hooks_present = True
             hf = _hook_file(f, idx, cfg)
             hook_findings += hf
         elif re.search(r"(^|/)lefthook(-local)?\.ya?ml$|(^|/)\.pre-commit-config\.yaml$", low):
@@ -123,8 +120,6 @@ def _tasks(f, idx, cfg):
         if run_on == "folderOpen":
             if flags.payload or flags.powershell:
                 sev = "CRITICAL" if flags.payload else "MEDIUM"
-                if flags.powershell and not flags.payload:
-                    sev = "MEDIUM"
                 out.append(Finding("R912_FOLDEROPEN_PAYLOAD", "CWE-912", sev, "high" if flags.payload else "low",
                                    f.path, line, clip(full),
                                    "Task runOn=folderOpen menjalankan unduhan/decode/powershell otomatis saat folder dibuka."

@@ -2,7 +2,6 @@
 
 Privasi: yang dikirim hanya HOST (domain/IP), bukan URL lengkap/path.
 """
-import base64
 import json
 import os
 import sqlite3
@@ -11,10 +10,6 @@ import time
 import requests
 
 SHARED_INFRA = ("cloudflare", "github", "amazon", "google", "microsoft", "fastly", "akamai", "azure", "digitalocean")
-
-
-def vt_url_id(url: str) -> str:
-    return base64.urlsafe_b64encode(url.encode()).decode().rstrip("=")
 
 
 def score_vt(attrs: dict, kind: str) -> float:

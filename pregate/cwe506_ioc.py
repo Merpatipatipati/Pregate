@@ -8,13 +8,9 @@ import re
 from urllib.parse import urlparse
 
 from .models import Finding
-from .util import clip, host_matches
+from .signals import IPV4, URL_RE
+from .util import DOC_PATH, SKIP_PATH, clip, host_matches
 
-SKIP_PATH = re.compile(r"(^|/)(node_modules|dist|vendor|\.git)/|\.min\.(js|css)$|\.map$|"
-                       r"(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|poetry\.lock|Cargo\.lock|composer\.lock|go\.sum)$", re.I)
-DOC_PATH = re.compile(r"(^|/)(docs?|tests?|__tests__|fixtures?|examples?|samples?)/|\.(md|rst|txt)$", re.I)
-URL_RE = re.compile(r"https?://[^\s'\"`<>)\]},;\\]+", re.I)
-IPV4 = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w]|\.\d)")
 VERSION_PREFIX = re.compile(r"(version|ver|requires|engines?|[@^~vV]|[<>=!]=?)\s*[\"']?\s*$", re.I)
 CODE_CTX = re.compile(r"fetch|request|curl|wget|urlopen|axios|http\.get|https\.get|download|connect|socket|"
                       r"Invoke-WebRequest|iwr|irm|\.get\(|\.post\(", re.I)
@@ -74,7 +70,7 @@ def _extract(text, path, inds, from_blob=False, blob_line=0):
 
 def _local_score(ind, cfg):
     score, why = 0, []
-    host, value = ind["host"], ind["value"]
+    host = ind["host"]
     first = ind["occ"][0]
     _, _, ctx, from_blob = first
     sus_rx = re.compile(cfg["suspicious_host_regex"], re.I)

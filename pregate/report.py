@@ -11,12 +11,6 @@ _CWE_CATEGORY = {
 }
 
 
-def _score_summary(findings, meta=None):
-    if meta and isinstance(meta.get("scoring"), dict):
-        return meta["scoring"]
-    return risk_score(findings)
-
-
 def to_error_json(error_msg: str, target=None) -> str:
     return json.dumps({
         "status": "error",
@@ -30,7 +24,7 @@ def to_error_json(error_msg: str, target=None) -> str:
 
 
 def to_json(findings, verdict_name, meta=None):
-    summary = _score_summary(findings, meta)
+    summary = meta["scoring"] if meta and isinstance(meta.get("scoring"), dict) else risk_score(findings)
     rec = verdict_name if verdict_name in ("Allow", "Review", "Block") else summary["recommendation"]
     items = []
     for f in findings:
@@ -81,7 +75,7 @@ def to_console(findings, verdict_name, meta=None):
     counts = {}
     for f in findings:
         counts[f.severity] = counts.get(f.severity, 0) + 1
-    summary = _score_summary(findings, meta)
+    summary = meta["scoring"] if meta and isinstance(meta.get("scoring"), dict) else risk_score(findings)
     rec = verdict_name if verdict_name in ("Allow", "Review", "Block") else summary["recommendation"]
     cnt_str = "  ".join(f"{k}={v}" for k, v in sorted(counts.items(), key=lambda kv: -SEV[kv[0]]))
     lines.append(

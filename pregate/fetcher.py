@@ -353,9 +353,8 @@ def fetch_bare(url, cfg):
                     "--", clone_url, sb.git_dir,
                 ],
                 timeout=clone_timeout,
-                hooks_path=sb.hooks_dir,
             )
-            return _extract_from_bare_git_dir(sb.git_dir, cfg, hooks_path=sb.hooks_dir)
+            return _extract_from_bare_git_dir(sb.git_dir, cfg)
         except subprocess.TimeoutExpired as exc:
             raise FetchError(f"Waktu pengambilan repositori terlampaui ({clone_timeout}s)") from exc
         except subprocess.SubprocessError as exc:

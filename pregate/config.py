@@ -68,8 +68,7 @@ DEFAULT = {
     "vt": {"enabled": False, "max_lookups": 15, "min_interval": 15.5,
            "cache": "~/.cache/pregate/vt.sqlite", "ttl_hours": 24},
 
-    # block_at/warn_at dipertahankan untuk kompatibilitas correlate.py sebelum migrasi ke allow_max/review_max
-    "verdict": {"allow_max": 3.9, "review_max": 6.9, "block_at": "CRITICAL", "warn_at": "MEDIUM"},
+    "verdict": {"allow_max": 3.9, "review_max": 6.9},
     # supresi per-repo: [{"rule": "R494_*", "file": "scripts/*", "reason": "..."}]
     "suppress": [],
 }

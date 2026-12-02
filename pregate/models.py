@@ -18,10 +18,6 @@ class RepoFile:
     text: str
     mode: str = "100644"
 
-    @property
-    def executable(self) -> bool:
-        return self.mode.endswith("755")
-
 
 @dataclass
 class Finding:

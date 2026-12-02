@@ -4,12 +4,10 @@ import posixpath
 import re
 
 from .models import Finding, bump, lower
-from .signals import analyze, url_hosts
+from .signals import FILE_HOP, analyze, url_hosts
 from .util import clip, find_key_line, host_matches
 
 LIFECYCLE = ("preinstall", "install", "postinstall", "prepare")
-FILE_HOP = re.compile(r"\b(?:node|bash|sh|zsh|python3?|ruby|perl|pwsh|powershell)\s+(?:-\S+\s+)*"
-                      r"([\w./@-]+\.(?:js|cjs|mjs|sh|py|ps1|rb|pl))", re.I)
 NPM_RUN = re.compile(r"\b(?:npm|yarn|pnpm)\s+(?:run\s+)?([\w:.-]+)", re.I)
 JS_NET = re.compile(r"https?\.(?:get|request)\s*\(|require\(\s*['\"](?:node:)?(?:https?|net)['\"]\s*\)|\bfetch\s*\(|\baxios\b|\brequest\s*\(|urllib|requests\.get|"
                     r"\bcurl\b|\bwget\b", re.I)

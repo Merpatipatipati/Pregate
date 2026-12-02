@@ -20,6 +20,12 @@ CHECKSUM = re.compile(
     r"sha(?:256|512|1)sum|shasum|\bsha256\b[^\n]*\s-c\b|--checksum|gpg\s+--verify|"
     r"openssl\s+dgst|Get-FileHash|cosign\s+verify", re.I)
 URL_RE = re.compile(r"https?://[^\s'\"`<>)\]},;\\]+", re.I)
+IPV4 = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w]|\.\d)")
+FILE_HOP = re.compile(
+    r"\b(?:node|bash|sh|zsh|python3?|ruby|perl|pwsh|powershell)\s+(?:-\S+\s+)*"
+    r"([\w./@-]+\.(?:js|cjs|mjs|sh|py|ps1|rb|pl))",
+    re.I,
+)
 RAW_IP_URL = re.compile(r"https?://(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?(?:/|$|\s|['\"])", re.I)
 
 

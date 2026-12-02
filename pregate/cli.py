@@ -1,7 +1,7 @@
 import argparse
-import json
 import os
 import sys
+from pathlib import Path
 
 from . import __version__, report, yara_engine
 from .config import load_config, vt_key
@@ -91,16 +91,11 @@ def _scan(args, cfg):
     return findings, meta
 
 
-def _write_text(path, content):
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(content)
-
-
 def _write_reports(args, findings, name, meta):
     if getattr(args, "json", None):
-        _write_text(args.json, report.to_json(findings, name, meta))
+        Path(args.json).write_text(report.to_json(findings, name, meta), encoding="utf-8")
     if getattr(args, "sarif", None):
-        _write_text(args.sarif, report.to_sarif(findings))
+        Path(args.sarif).write_text(report.to_sarif(findings), encoding="utf-8")
 
 
 def _write_error_json(args, exc):
@@ -108,12 +103,7 @@ def _write_error_json(args, exc):
     if not path:
         return
     target = getattr(args, "target", None) or getattr(args, "url", None)
-    to_err = getattr(report, "to_error_json", None)
-    payload = to_err(str(exc), target=target) if to_err else json.dumps(
-        {"status": "error", "verdict": "ERROR", "target": target, "error": str(exc), "findings": []},
-        indent=2, ensure_ascii=False,
-    )
-    _write_text(path, payload)
+    Path(path).write_text(report.to_error_json(str(exc), target=target), encoding="utf-8")
 
 
 def _confirm_review(name, dest, args):

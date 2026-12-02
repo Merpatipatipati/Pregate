@@ -11,14 +11,11 @@ import re
 import zlib
 
 from .models import Finding, lower
-from .signals import analyze, URL_RE
-from .util import clip, line_of, shannon
+from .signals import IPV4, URL_RE, analyze
+from .util import DOC_PATH, SKIP_PATH, clip, line_of, shannon
 
 CODE_EXT = {".js", ".mjs", ".cjs", ".ts", ".jsx", ".tsx", ".py", ".sh", ".bash", ".zsh", ".ps1", ".bat",
             ".cmd", ".rb", ".php", ".pl", ".yml", ".yaml", ".json", ".html", ".htm", ".vue"}
-SKIP_PATH = re.compile(r"(^|/)(node_modules|dist|build|vendor|third_party|\.git)/|\.min\.(js|css)$|\.map$|"
-                       r"(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|poetry\.lock|Cargo\.lock|composer\.lock)$", re.I)
-DOC_PATH = re.compile(r"(^|/)(docs?|tests?|__tests__|fixtures?|examples?|samples?|spec)/|\.(md|rst|txt)$", re.I)
 
 B64 = re.compile(r"(?<![A-Za-z0-9+/=])[A-Za-z0-9+/]{40,}={0,2}(?![A-Za-z0-9+/=])")
 HEX_ESC = re.compile(r"(?:\\x[0-9a-fA-F]{2}){8,}")
@@ -31,7 +28,6 @@ SINKS = re.compile(
     r"\beval\s*\(|\bnew\s+Function\s*\(|(?<![\w.])Function\s*\(|\bexecSync?\s*\(|\bspawn(?:Sync)?\s*\(|child_process|"
     r"\bvm\.run\w+|\bos\.system\s*\(|\bsubprocess\.\w+\s*\(|(?<![\w.])exec\s*\(|\|\s*(?:ba|z)?sh\b|"
     r"\bsetTimeout\s*\(\s*['\"]|Invoke-Expression|\biex\b", re.I)
-IPV4_SIMPLE = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w]|\.\d)")
 BIDI = re.compile("[\u202a-\u202e\u2066-\u2069]")
 ZERO_W = re.compile("[\u200b-\u200d\u2060]")
 MAGIC = [(b"\x89PNG", "binary"), (b"\xff\xd8\xff", "binary"), (b"GIF8", "binary"), (b"%PDF", "binary"),
@@ -82,7 +78,7 @@ def _payload_signal(text):
     if fl.ps_suspicious: sig.append("powershell-suspicious")
     if SINKS.search(text): sig.append("exec-sink")
     if URL_RE.search(text): sig.append("url")
-    if IPV4_SIMPLE.search(text): sig.append("ip")
+    if IPV4.search(text): sig.append("ip")
     return sig
 
 

@@ -1,18 +1,14 @@
 """Lapisan signature YARA. Aturan ada di rules/*.yar dan bisa ditambah tanpa mengubah kode."""
-import os
 from pathlib import Path
 
-import re
-
 from .models import Finding, lower
-from .util import clip, line_of
+from .util import DOC_PATH, clip
 
 try:
     import yara
 except ImportError:  # opsional
     yara = None
 
-DOC_PATH = re.compile(r"(^|/)(docs?|tests?|__tests__|fixtures?|examples?|samples?|spec)/|\.(md|rst|txt)$", re.I)
 RULES_DIR = Path(__file__).resolve().parent.parent / "rules"
 
 

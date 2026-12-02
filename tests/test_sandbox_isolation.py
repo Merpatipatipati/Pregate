@@ -51,7 +51,6 @@ class TestIsolatedSandboxLifecycle:
             root = sb.root
             assert root is not None
             assert stat.S_IMODE(os.stat(root).st_mode) == 0o700
-            assert stat.S_IMODE(os.stat(sb.hooks_dir).st_mode) == 0o555
 
             pack_dir = os.path.join(sb.git_dir, "objects", "pack")
             os.makedirs(pack_dir, exist_ok=True)
@@ -136,8 +135,8 @@ class TestBareExtractionAndIsolation:
         hook_file.chmod(0o755)
 
         with IsolatedSandbox() as sb:
-            flags = [*_hardened_git_config(sb.hooks_dir), "-c", "protocol.file.allow=always"]
-            assert f"core.hooksPath={sb.hooks_dir}" in flags
+            flags = [*_hardened_git_config(), "-c", "protocol.file.allow=always"]
+            assert f"core.hooksPath={os.devnull}" in flags
             subprocess.run(
                 ["git", *flags, "clone", "--bare", f"--template={tmp_path / 'tmpl'}", str(src), sb.git_dir],
                 env={**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_CONFIG_NOSYSTEM": "1"},

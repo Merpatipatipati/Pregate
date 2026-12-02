@@ -72,15 +72,11 @@ class IsolatedSandbox:
         self.prefix = prefix
         self.root: str | None = None
         self.git_dir: str | None = None
-        self.hooks_dir: str | None = None
         self.cleaned: bool = False
 
     def __enter__(self) -> "IsolatedSandbox":
         self.root = tempfile.mkdtemp(prefix=self.prefix)
         os.chmod(self.root, 0o700)
-        self.hooks_dir = os.path.join(self.root, "_empty_hooks")
-        os.makedirs(self.hooks_dir, exist_ok=True)
-        os.chmod(self.hooks_dir, 0o555)
         self.git_dir = os.path.join(self.root, "r.git")
         self.cleaned = False
         return self
@@ -88,11 +84,6 @@ class IsolatedSandbox:
     def cleanup(self) -> None:
         if not self.root:
             return
-        if self.hooks_dir and os.path.exists(self.hooks_dir):
-            try:
-                os.chmod(self.hooks_dir, 0o700)
-            except OSError:
-                pass
         rmtree_safe(self.root)
         self.cleaned = not os.path.exists(self.root)
 

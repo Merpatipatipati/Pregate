@@ -3,6 +3,13 @@ import math
 import re
 from collections import Counter
 
+DOC_PATH = re.compile(r"(^|/)(docs?|tests?|__tests__|fixtures?|examples?|samples?|spec)/|\.(md|rst|txt)$", re.I)
+SKIP_PATH = re.compile(
+    r"(^|/)(node_modules|dist|build|vendor|third_party|\.git)/|\.min\.(js|css)$|\.map$|"
+    r"(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|poetry\.lock|Cargo\.lock|composer\.lock|go\.sum)$",
+    re.I,
+)
+
 
 def strip_jsonc(s: str) -> str:
     """Hapus komentar // dan /* */ (menghormati string) lalu trailing comma."""
