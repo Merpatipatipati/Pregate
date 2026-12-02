@@ -16,6 +16,7 @@ JS_NET = re.compile(r"https?\.(?:get|request)\s*\(|require\(\s*['\"](?:node:)?(?
 JS_EXEC = re.compile(r"child_process|\bexecSync?\s*\(|\bspawn(?:Sync)?\s*\(|\beval\s*\(|new\s+Function|"
                      r"os\.system|subprocess\.", re.I)
 REMOTE_DEP = re.compile(r"^(?:https?://|git\+https?://|git://)", re.I)
+INSTALL_SCRIPTS = {"install.sh", "setup.sh", "install.ps1", "setup.ps1"}
 
 
 def _benign(cmd, cfg):
@@ -32,6 +33,8 @@ def scan(files, cfg):
             out += _scan_pkg(f, idx, cfg)
         elif base == "setup.py":
             out += _scan_setup(f)
+        elif base.lower() in INSTALL_SCRIPTS:
+            out += _scan_install_script(f, cfg)
     return out
 
 
@@ -62,6 +65,39 @@ def _scan_pkg(f, idx, cfg):
     return out
 
 
+def _eval_command(origin, key, text, cfg, line, is_hop=False, trigger_file=None):
+    flags = analyze(text, cfg["url_shorteners"])
+    rid = sev = reason = None
+    if flags.pipe_shell:
+        rid, sev, reason = "R494_DOWNLOAD_PIPE_SHELL", "HIGH", "Unduhan langsung diteruskan ke shell tanpa verifikasi integritas."
+    elif flags.interp_url:
+        rid, sev, reason = "R494_INTERP_REMOTE_CODE", "HIGH", "Interpreter -e/-c memuat URL: kode jarak jauh dijalankan saat instalasi."
+    elif is_hop and JS_NET.search(text) and JS_EXEC.search(text):
+        rid, sev, reason = "R494_HOP_DOWNLOAD_EXEC", "HIGH", "Skrip yang dipanggil lifecycle mengunduh dan mengeksekusi sesuatu."
+    elif flags.download and not flags.checksum:
+        rid, sev, reason = "R494_DOWNLOAD_NO_INTEGRITY", "MEDIUM", "Mengunduh berkas saat instalasi tanpa checksum/signature."
+    if not rid or (_benign(text, cfg) and not flags.pipe_shell):
+        return None
+    if flags.raw_ip or flags.shortener:
+        sev = bump(sev)
+    hosts = url_hosts(flags.urls)
+    if hosts and all(host_matches(h, cfg["download_host_allowlist"]) for h in hosts) and not flags.raw_ip:
+        sev = lower(sev)
+    extra = {"lifecycle": key}
+    if trigger_file:
+        extra["trigger_file"] = trigger_file
+    return Finding(rid, "CWE-494", sev, "high" if flags.pipe_shell else "medium",
+                   origin, line, clip(text), reason, extra=extra)
+
+
+def _hop_line(text: str) -> int:
+    for i, ln in enumerate(text.splitlines(), 1):
+        fl = analyze(ln)
+        if fl.pipe_shell or fl.interp_url or fl.download or JS_EXEC.search(ln) or JS_NET.search(ln):
+            return i
+    return 1
+
+
 def _analyze_script(f, key, cmd, scripts, idx, cfg):
     chain = [(f.path, cmd, False)]
     for m in NPM_RUN.finditer(cmd):
@@ -75,36 +111,29 @@ def _analyze_script(f, key, cmd, scripts, idx, cfg):
             if p in idx and p != f.path:
                 chain.append((p, idx[p].text, True))
 
-    line = find_key_line(f.text, key)
+    pkg_line = find_key_line(f.text, key)
     out = []
     for origin, text, is_hop in chain:
-        flags = analyze(text, cfg["url_shorteners"])
-        rid = sev = reason = None
-        if flags.pipe_shell:
-            rid, sev, reason = "R494_DOWNLOAD_PIPE_SHELL", "HIGH", "Unduhan langsung diteruskan ke shell tanpa verifikasi integritas."
-        elif flags.interp_url:
-            rid, sev, reason = "R494_INTERP_REMOTE_CODE", "HIGH", "Interpreter -e/-c memuat URL: kode jarak jauh dijalankan saat instalasi."
-        elif is_hop and JS_NET.search(text) and JS_EXEC.search(text):
-            rid, sev, reason = "R494_HOP_DOWNLOAD_EXEC", "HIGH", "Skrip yang dipanggil lifecycle mengunduh dan mengeksekusi sesuatu."
-        elif flags.download and not flags.checksum:
-            rid, sev, reason = "R494_DOWNLOAD_NO_INTEGRITY", "MEDIUM", "Mengunduh berkas saat instalasi tanpa checksum/signature."
-        if not rid:
+        ln = _hop_line(text) if is_hop else pkg_line
+        finding = _eval_command(origin, key, text, cfg, ln, is_hop=is_hop, trigger_file=f.path if is_hop else None)
+        if finding:
+            out.append(finding)
+    return out
+
+
+def _scan_install_script(f, cfg):
+    out = []
+    file_has_checksum = analyze(f.text, cfg["url_shorteners"]).checksum
+    for i, raw in enumerate(f.text.splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
             continue
-        # --- penyesuaian untuk menekan false positive ---
-        if _benign(text, cfg) and not flags.pipe_shell:
+        flags = analyze(line, cfg["url_shorteners"])
+        if file_has_checksum and not flags.pipe_shell and not flags.interp_url:
             continue
-        if flags.raw_ip or flags.shortener:
-            sev = bump(sev)
-        if flags.checksum:
-            sev = lower(sev)
-        hosts = url_hosts(flags.urls)
-        if hosts and all(host_matches(h, cfg["download_host_allowlist"]) for h in hosts) and not flags.raw_ip:
-            sev = lower(sev)
-        extra = {"lifecycle": key}
-        if is_hop:
-            extra["trigger_file"] = f.path
-        out.append(Finding(rid, "CWE-494", sev, "high" if flags.pipe_shell else "medium",
-                           origin, 1 if is_hop else line, clip(text), reason, extra=extra))
+        finding = _eval_command(f.path, posixpath.basename(f.path), line, cfg, i)
+        if finding:
+            out.append(finding)
     return out
 
 
